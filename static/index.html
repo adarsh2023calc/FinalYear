@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>English → Telugu Translator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 35px;
+      width: 100%;
+      max-width: 460px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    p {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-bottom: 20px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    button {
+      border: none;
+      padding: 12px 20px;
+      border-radius: 30px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 500;
+    }
+
+    #start {
+      background: #22c55e;
+      color: #fff;
+    }
+
+    #stop {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    #translateVideo {
+      background: #3b82f6;
+      color: #fff;
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    button:hover:not(:disabled) {
+      transform: scale(1.05);
+      opacity: 0.95;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    audio, video {
+      width: 100%;
+      margin-top: 15px;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      outline: none;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    footer {
+      margin-top: 20px;
+      font-size: 12px;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+  <h1>🎤 Voice & Video Translator</h1>
+  <p>English → Telugu (Audio & YouTube)</p>
+
+  <!-- 🎤 Voice Translator -->
+  <div class="buttons">
+    <button id="start">Start Recording</button>
+    <button id="stop" disabled>Stop</button>
+  </div>
+
+  <audio id="audio" controls></audio>
+
+  <hr style="margin: 25px 0; opacity:0.3;">
+
+  <!-- 🎥 YouTube Translator -->
+  <input id="youtubeUrl" placeholder="Paste YouTube URL here" />
+  <button id="translateVideo">Translate YouTube Video</button>
+
+  <video id="video" controls></video>
+
+  <footer>
+    AI Speech • Translation • Multimedia
+  </footer>
+</div>
+
+<script>
+  let mediaRecorder;
+  let audioChunks = [];
+
+  // 🎤 Voice Recording
+  document.getElementById("start").onclick = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    audioChunks = [];
+
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.start();
+
+    start.disabled = true;
+    stop.disabled = false;
+  };
+
+  document.getElementById("stop").onclick = async () => {
+    mediaRecorder.stop();
+
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(audioChunks, { type: "audio/webm" });
+      const formData = new FormData();
+      formData.append("file", blob, "audio.webm");
+
+      const response = await fetch("/translate-voice/", {
+        method: "POST",
+        body: formData
+      });
+
+      const audioBlob = await response.blob();
+      document.getElementById("audio").src = URL.createObjectURL(audioBlob);
+    };
+
+    start.disabled = false;
+    stop.disabled = true;
+  };
+
+  // 🎥 YouTube Video Translation
+  document.getElementById("translateVideo").onclick = async () => {
+    const url = document.getElementById("youtubeUrl").value;
+    if (!url) {
+      alert("Please enter a YouTube URL");
+      return;
+    }
+
+    document.getElementById("translateVideo").innerText = "Translating...";
+    document.getElementById("translateVideo").disabled = true;
+
+    const response = await fetch(`/translate-youtube/?youtube_url=${encodeURIComponent(url)}`, {
+      method: "POST"
+    });
+
+    const videoBlob = await response.blob();
+    document.getElementById("video").src = URL.createObjectURL(videoBlob);
+
+    document.getElementById("translateVideo").innerText = "Translate YouTube Video";
+    document.getElementById("translateVideo").disabled = false;
+  };
+</script>
+
+</body>
+</html>

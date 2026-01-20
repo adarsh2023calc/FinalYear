@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+speechrecognition
+deep-translator
+gtts
+python-multipart
+pydub
