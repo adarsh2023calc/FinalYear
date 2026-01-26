@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File,Query
 from fastapi.responses import FileResponse
 import speech_recognition as sr
 from deep_translator import GoogleTranslator
@@ -8,7 +8,18 @@ import tempfile
 import os
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+import uuid
+import yt_dlp 
+from moviepy  import VideoFileClip, AudioFileClip
+from fastapi import Form
+from youtube_transcript_api import YouTubeTranscriptApi
 
+
+
+def extract_video_id(url: str):
+    pattern = r"(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})"
+    match = re.search(pattern, url)
+    return match.group(1) if match else None
 
 
 app = FastAPI(title="English → Telugu Voice Translator")
@@ -34,7 +45,12 @@ def serve_index():
     return FileResponse("static/index.html")
 
 @app.post("/translate-voice/")
-async def translate_voice(file: UploadFile = File(...)):
+async def translate_voice(file: UploadFile = File(...),
+    source_lang: str = Form("en"),
+    target_lang: str = Form("te")
+):
+
+
     # Save uploaded audio
     with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_audio:
         temp_audio.write(await file.read())
@@ -50,18 +66,18 @@ async def translate_voice(file: UploadFile = File(...)):
         audio_data = recognizer.record(source)
 
     try:
-        text = recognizer.recognize_google(audio_data, language="en-IN")
+        text = recognizer.recognize_google(audio_data, language=source_lang)
     except:
         return {"error": "Speech not recognized"}
 
     # Translation
     translated = GoogleTranslator(
         source="auto",
-        target="te"
+        target=target_lang
     ).translate(text)
 
     # TTS
-    tts = gTTS(text=translated, lang="te")
+    tts = gTTS(text=translated, lang=target_lang)
     mp3_path = wav_path.replace(".wav", ".mp3")
     tts.save(mp3_path)
 
@@ -78,59 +94,112 @@ async def translate_voice(file: UploadFile = File(...)):
 
 
 
+
+
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+from deep_translator import GoogleTranslator
+from gtts import gTTS
+import uuid
+import os
+
+import re
+
+
+
 @app.post("/translate-youtube/")
-async def translate_youtube(youtube_url: str):
-    uid = str(uuid.uuid4())
+async def translate_youtube(youtube_url:str = Query(...)):
+    video_id = extract_video_id(youtube_url)
+    ytt_api = YouTubeTranscriptApi()
+    if not video_id:
+        return JSONResponse({"error": "Invalid YouTube URL"}, status_code=400)
 
-    video_path = f"{uid}.mp4"
-    audio_path = f"{uid}.wav"
-    tts_audio_path = f"{uid}_te.mp3"
-    output_video = f"{uid}_translated.mp4"
-
-    # 1️⃣ Download YouTube video
-    ydl_opts = {
-        'format': 'mp4',
-        'outtmpl': video_path
-    }
-
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([youtube_url])
-
-    # 2️⃣ Extract audio
-    video = VideoFileClip(video_path)
-    video.audio.write_audiofile(audio_path)
-
-    # 3️⃣ Speech Recognition
-    with sr.AudioFile(audio_path) as source:
-        audio_data = recognizer.record(source)
-
+    # 1️⃣ Fetch English transcript
     try:
-        text = recognizer.recognize_google(audio_data, language="en-IN")
-    except:
-        return {"error": "Speech recognition failed"}
+        transcript = ytt_api.fetch(
+        video_id=video_id,
+        languages=["en-GB", "en"]
+        )
+        text=""
 
-    # 4️⃣ Translation
+        for snippet in transcript:
+            text+=snippet.text
+        
+        full_caption= text
+        text=text[1:500]
+
+        
+
+    except Exception as e:
+        print(e)
+        return JSONResponse(
+            {"error": "English captions not available"},
+            status_code=400
+        )
+
+    # 2️⃣ Translate to Telugu
     translated_text = GoogleTranslator(
         source="auto",
         target="te"
     ).translate(text)
 
-    # 5️⃣ Telugu TTS
+    # 3️⃣ Generate Telugu audio
+    output_audio = f"/tmp/{uuid.uuid4()}.mp3"
     tts = gTTS(text=translated_text, lang="te")
-    tts.save(tts_audio_path)
+    tts.save(output_audio)
 
-    # 6️⃣ Merge new audio with original video
-    new_audio = AudioFileClip(tts_audio_path)
-    final_video = video.set_audio(new_audio)
-    final_video.write_videofile(output_video, codec="libx264", audio_codec="aac")
-
-    # Cleanup
-    os.remove(video_path)
-    os.remove(audio_path)
-    os.remove(tts_audio_path)
-
+    # 4️⃣ Return audio file
     return FileResponse(
-        output_video,
-        media_type="video/mp4",
-        filename="translated_video.mp4"
+        output_audio,
+        media_type="audio/mpeg",
+        filename="translated_telugu_audio.mp3",
+    
     )
+
+
+
+
+@app.post("/translate-youtube-captions/")
+async def translate_youtube_captions(youtube_url: str = Query(...)):
+    video_id = extract_video_id(youtube_url)
+    ytt_api = YouTubeTranscriptApi()
+
+    if not video_id:
+        return JSONResponse(
+            {"error": "Invalid YouTube URL"},
+            status_code=400
+        )
+
+    # 1️⃣ Fetch English transcript
+    try:
+        transcript = ytt_api.fetch(
+            video_id=video_id,
+            languages=["en-GB", "en"]
+        )
+
+        full_caption = ""
+        for snippet in transcript:
+            full_caption += snippet.text + " "
+
+    except Exception as e:
+        print(e)
+        return JSONResponse(
+            {"error": "English captions not available"},
+            status_code=400
+        )
+
+    # 2️⃣ Translate FULL caption to Telugu
+    translated_caption = GoogleTranslator(
+        source="auto",
+        target="te"
+    ).translate(full_caption)
+
+    # 3️⃣ Return captions only
+    return {
+        "video_id": video_id,
+        "english_caption": full_caption.strip(),
+        "telugu_caption": translated_caption
+    }
+

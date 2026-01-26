@@ -56,10 +56,13 @@
       border: none;
       padding: 12px 20px;
       border-radius: 30px;
+      
+      margin-top: 10px;
       font-size: 14px;
       cursor: pointer;
       transition: all 0.3s ease;
       font-weight: 500;
+
     }
 
     #start {
@@ -112,6 +115,17 @@
       font-size: 12px;
       opacity: 0.7;
     }
+    select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      margin-top: 10px;
+      margin-bottom: auto;
+      font-size: 13px;
+
+    }
+
   </style>
 </head>
 
@@ -119,12 +133,31 @@
 
 <div class="container">
   <h1>🎤 Voice & Video Translator</h1>
-  <p>English → Telugu (Audio & YouTube)</p>
+  <p>Source to destination language</p>
+  <!-- 🌐 Language Selection -->
+<select id="sourceLang">
+  <option value="en">English</option>
+  <option value="hi">Hindi</option>
+  <option value="ta">Tamil</option>
+  <option value="te">Telugu</option>
+  <option value="kn">Kannada</option>
+  <option value="ml">Malayalam</option>
+</select>
+
+<select id="targetLang">
+  <option value="te">Telugu</option>
+  <option value="hi">Hindi</option>
+  <option value="ta">Tamil</option>
+  <option value="kn">Kannada</option>
+  <option value="ml">Malayalam</option>
+  <option value="en">English</option>
+</select>
+
 
   <!-- 🎤 Voice Translator -->
   <div class="buttons">
     <button id="start">Start Recording</button>
-    <button id="stop" disabled>Stop</button>
+    <button id="stop">Stop</button>
   </div>
 
   <audio id="audio" controls></audio>
@@ -136,6 +169,20 @@
   <button id="translateVideo">Translate YouTube Video</button>
 
   <video id="video" controls></video>
+
+  <div id="captionsBox" style="
+    margin-top:15px;
+    background: rgba(0,0,0,0.3);
+    padding: 12px;
+    border-radius: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 13px;
+    display: none;
+  ">
+    <h3 style="margin-top:0;font-size:14px;">📜 Telugu Captions</h3>
+    <p id="captionsText"></p>
+  </div>
 
   <footer>
     AI Speech • Translation • Multimedia
@@ -164,8 +211,15 @@
 
     mediaRecorder.onstop = async () => {
       const blob = new Blob(audioChunks, { type: "audio/webm" });
+      const sourceLang = document.getElementById("sourceLang").value;
+      const targetLang = document.getElementById("targetLang").value;
+
+     
+
       const formData = new FormData();
       formData.append("file", blob, "audio.webm");
+      formData.append("source_lang", sourceLang);
+      formData.append("target_lang", targetLang);
 
       const response = await fetch("/translate-voice/", {
         method: "POST",
@@ -200,6 +254,15 @@
 
     document.getElementById("translateVideo").innerText = "Translate YouTube Video";
     document.getElementById("translateVideo").disabled = false;
+
+    const captaionsResponse = await fetch(`/get-captions/?youtube_url=${encodeURIComponent(url)}`);
+    const captionsData = await captaionsResponse.json();
+    
+     document.getElementById("captionsBox").style.display = "block";
+      document.getElementById("captionsText").innerText =
+        captionsData.telugu_caption;
+      
+    
   };
 </script>
 
