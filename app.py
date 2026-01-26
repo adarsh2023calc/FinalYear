@@ -128,7 +128,7 @@ async def translate_youtube(youtube_url:str = Query(...)):
             text+=snippet.text
         
         full_caption= text
-        text=text[1:500]
+        text=text[:500]
 
         
 
@@ -194,7 +194,7 @@ async def translate_youtube_captions(youtube_url: str = Query(...)):
     translated_caption = GoogleTranslator(
         source="auto",
         target="te"
-    ).translate(full_caption)
+    ).translate(full_caption[:200])
 
     # 3️⃣ Return captions only
     return {

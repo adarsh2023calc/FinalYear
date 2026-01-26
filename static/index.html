@@ -180,8 +180,14 @@
     font-size: 13px;
     display: none;
   ">
-    <h3 style="margin-top:0;font-size:14px;">📜 Telugu Captions</h3>
-    <p id="captionsText"></p>
+    
+    <h3 style="margin:0 0 6px;font-size:14px;">📜 English Captions</h3>
+    <p id="englishCaptions" style="opacity:0.9;"></p>
+
+    <hr style="margin:10px 0;opacity:0.3;">
+
+    <h3 style="margin:0 0 6px;font-size:14px;">🌍 Telugu Captions</h3>
+    <p id="teluguCaptions"></p>
   </div>
 
   <footer>
@@ -255,12 +261,18 @@
     document.getElementById("translateVideo").innerText = "Translate YouTube Video";
     document.getElementById("translateVideo").disabled = false;
 
-    const captaionsResponse = await fetch(`/get-captions/?youtube_url=${encodeURIComponent(url)}`);
+    const captaionsResponse = await fetch(`/translate-youtube-captions/?youtube_url=${encodeURIComponent(url)}`,{
+      method:"POST"
+    });
+    
     const captionsData = await captaionsResponse.json();
     
      document.getElementById("captionsBox").style.display = "block";
-      document.getElementById("captionsText").innerText =
+      document.getElementById("englishCaptions").innerText =
+        captionsData.english_caption;
+      document.getElementById("teluguCaptions").innerText =
         captionsData.telugu_caption;
+      
       
     
   };
